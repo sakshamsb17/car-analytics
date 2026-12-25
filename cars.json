@@ -768,7 +768,7 @@
     },
     "mercedes-benz g-class": {
         "brand": "Mercedes-Benz",
-        "model": "G-Class (G-Wagen)",
+        "model": "G-Class (G-Wagon)",
         "body_type": "suv",
         "fuel type": "petrol",
         "price_lakhs": 255.0,
