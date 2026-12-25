@@ -133,6 +133,37 @@ with col2:
     st.bar_chart(fdf["fuel_type"].value_counts())
 
 # ----------------------------
+# SIDE-BY-SIDE CAR COMPARATOR
+# ----------------------------
+st.divider()
+st.subheader("⚖️ Compare Cars Side-by-Side")
+comp_source = fdf.copy()
+comp_source["full_name"] = comp_source["brand"] + " " + comp_source["model"]
+
+picked_cars = st.multiselect(
+    "Select 2 or 3 cars to compare",
+    options=sorted(comp_source["full_name"].unique()),
+    max_selections=3,
+)
+
+if len(picked_cars) >= 2:
+    comp_df = comp_source[comp_source["full_name"].isin(picked_cars)].set_index("full_name")
+    cols_to_show = [
+        "price_lakhs",
+        "fuel_type",
+        "body_type",
+        "service_kms",
+        "service_months",
+        "tier",
+        "pros_count",
+        "cons_count",
+        "best_for",
+    ]
+    st.dataframe(comp_df[cols_to_show].T, use_container_width=True)
+elif len(picked_cars) == 1:
+    st.info("Pick at least one more car to see the side-by-side comparison.")
+
+# ----------------------------
 # KEY CONCLUSIONS & OUTLIERS
 # ----------------------------
 st.divider()
