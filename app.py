@@ -107,13 +107,29 @@ c4.metric("IQR (25th–75th)", f"₹{q1:.0f}–{q3:.0f} L")
 
 st.divider()
 
-# Quick Pandas Charts
-col1, col2 = st.columns(2)
+# ----------------------------
+# INTERACTIVE CHART EXPLORER
+# ----------------------------
+st.subheader("Interactive Chart Explorer")
+cc1, cc2, cc3 = st.columns(3)
+group_col = cc1.selectbox("Group By", ["brand", "body_type", "fuel_type", "tier"])
+metric_col = cc2.selectbox(
+    "Metric",
+    ["price_lakhs", "service_kms", "service_months", "pros_count", "cons_count"],
+)
+agg_func = cc3.selectbox("Calculation", ["mean", "median", "max", "min", "count"])
+
+if agg_func == "count":
+    chart_data = fdf.groupby(group_col)[metric_col].count().sort_values(ascending=False)
+else:
+    chart_data = fdf.groupby(group_col)[metric_col].agg(agg_func).sort_values(ascending=False).round(1)
+
+col1, col2 = st.columns([2, 1])
 with col1:
-    st.subheader("Average Price by Brand (₹ Lakhs)")
-    st.bar_chart(fdf.groupby("brand")["price_lakhs"].mean().sort_values(ascending=False).round(1))
+    st.caption(f"{agg_func.title()} of `{metric_col}` by `{group_col}`")
+    st.bar_chart(chart_data)
 with col2:
-    st.subheader("Cars by Fuel Type")
+    st.caption("Cars by Fuel Type")
     st.bar_chart(fdf["fuel_type"].value_counts())
 
 # ----------------------------
