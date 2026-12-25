@@ -3,87 +3,112 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Car Market Analytics", page_icon="📊",layout="wide")
+st.set_page_config(page_title="Car Market Analytics", page_icon="📊", layout="wide")
+
 
 @st.cache_data
 def load_dataframe(path="cars.json"):
-    with open(path,"r",encoding="utf-8") as f:
-        raw=json.load(f)
+    with open(path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
 
-    rows=[]
-    for key,c in raw.items():
+    rows = []
+    for key, c in raw.items():
         rows.append(
             {
                 "brand": c.get("brand", "Unknown"),
-                "model":c.get("model",key.title()),
-                "body_type":str(c.get("body_type","Unknown")).title(),
-                "fuel_type": str(c.get("fuel type","Unknown")).title(),
-                "price_lakhs": float(c.get("price_lakhs",0)),
-                "service_kms": int(c.get("service_kms",10000)),
-                "service_months": int(c.get("service_months",12)),
-                "pros_count":len(c.get("pros",[])),
-                "cons_count": len(c.get("cons",[])),
+                "model": c.get("model", key.title()),
+                "body_type": str(c.get("body_type", "Unknown")).title(),
+                "fuel_type": str(c.get("fuel type", "Unknown")).title(),
+                "price_lakhs": float(c.get("price_lakhs", 0)),
+                "service_kms": int(c.get("service_kms", 10000)),
+                "service_months": int(c.get("service_months", 12)),
+                "pros_count": len(c.get("pros", [])),
+                "cons_count": len(c.get("cons", [])),
                 "best_for": ", ".join(t.title() for t in (c.get("built_for") or [])),
             }
         )
-    df=pd.DataFrame(rows)
-    df["tier"]=np.select(
-        [df["price_lakhs"]<20,
-        df["price_lakhs"]<45,
-        df["price_lakhs"]<140,
-        df["price_lakhs"]<350],
-        ["Mass Market","Premium","Luxury","Flagship"],
-        default="Exotic/ Ultra-Luxury"
+    df = pd.DataFrame(rows)
+    df["tier"] = np.select(
+        [
+            df["price_lakhs"] < 20,
+            df["price_lakhs"] < 45,
+            df["price_lakhs"] < 140,
+            df["price_lakhs"] < 350,
+        ],
+        ["Mass Market", "Premium", "Luxury", "Flagship"],
+        default="Exotic / Ultra-Luxury",
     )
     return df
 
-df=load_dataframe()
+
+df = load_dataframe()
 st.title("📊 Car Market Analytics (NumPy + Pandas)")
 st.caption("Exploratory data analysis across Indian mass-market, luxury, and exotic cars.")
 
-#--------------------
-#SIDEBAR FILTERS
-#--------------------
+# --------------------
+# SIDEBAR FILTERS
+# --------------------
 st.sidebar.header("Filter Dataset")
-selected_tiers=st.sidebar.multiselect("Price Tier",sorted(df["tier"].unique()),default=[])
-selected_fuels=st.sidebar.multiselect("Fuel Type", sorted(df["fuel_type"].unique()), default=[])
-selected_bodies=st.sidebar.multiselect("Body Type", sorted(df["body_type"].unique()), default=[])
 
-#Todo 2
-fdf=df.copy()
+search_query = st.sidebar.text_input(
+    "Search Brand or Model",
+    placeholder="e.g. Ameo, Virtus, Slavia",
+)
+
+min_p, max_p = float(df["price_lakhs"].min()), float(df["price_lakhs"].max())
+price_range = st.sidebar.slider(
+    "Price Range (₹ Lakhs)",
+    min_value=min_p,
+    max_value=max_p,
+    value=(min_p, max_p),
+    step=1.0,
+)
+
+selected_tiers = st.sidebar.multiselect("Price Tier", sorted(df["tier"].unique()), default=[])
+selected_fuels = st.sidebar.multiselect("Fuel Type", sorted(df["fuel_type"].unique()), default=[])
+selected_bodies = st.sidebar.multiselect("Body Type", sorted(df["body_type"].unique()), default=[])
+
+fdf = df.copy()
+if search_query:
+    fdf = fdf[
+        fdf["brand"].str.contains(search_query, case=False, na=False)
+        | fdf["model"].str.contains(search_query, case=False, na=False)
+    ]
+
+fdf = fdf[(fdf["price_lakhs"] >= price_range[0]) & (fdf["price_lakhs"] <= price_range[1])]
+
 if selected_tiers:
-    fdf=fdf[fdf["tier"].isin(selected_tiers)]
+    fdf = fdf[fdf["tier"].isin(selected_tiers)]
 if selected_fuels:
-    fdf=fdf[fdf["fuel_type"].isin(selected_fuels)]
+    fdf = fdf[fdf["fuel_type"].isin(selected_fuels)]
 if selected_bodies:
-    fdf=fdf[fdf["body_type"].isin(selected_bodies)]
+    fdf = fdf[fdf["body_type"].isin(selected_bodies)]
 
-#todo 3
 st.write(f"Matching cars: **{fdf.shape[0]}**")
-st.dataframe(fdf, use_container_width=True,hide_index=True)
+st.dataframe(fdf, use_container_width=True, hide_index=True)
 
 # NumPy Metrics
 if fdf.empty:
     st.warning("No cars matched the selected filters!")
     st.stop()
 
-prices=fdf["price_lakhs"].to_numpy()
-mean_p=np.mean(prices)
-median_p=np.median(prices)
-std_p=np.std(prices)
-q1, q3= np.percentile(prices,[25,75])
-iqr=q3-q1
+prices = fdf["price_lakhs"].to_numpy()
+mean_p = np.mean(prices)
+median_p = np.median(prices)
+std_p = np.std(prices)
+q1, q3 = np.percentile(prices, [25, 75])
+iqr = q3 - q1
 
-c1,c2,c3,c4=st.columns(4)
-c1.metric("Mean Price",f"₹{mean_p:.1f} L")
-c2.metric("Median Price",f"₹{median_p:.1f} L")
-c3.metric("Standard Deviation",f"₹{std_p:.1f} L")
-c4.metric("IQR (25th-75th)",f"₹{q1:.0f}–{q3:.0f} L")
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Mean Price", f"₹{mean_p:.1f} L")
+c2.metric("Median Price", f"₹{median_p:.1f} L")
+c3.metric("Standard Deviation", f"₹{std_p:.1f} L")
+c4.metric("IQR (25th–75th)", f"₹{q1:.0f}–{q3:.0f} L")
 
 st.divider()
 
 # Quick Pandas Charts
-col1, col2= st.columns(2)
+col1, col2 = st.columns(2)
 with col1:
     st.subheader("Average Price by Brand (₹ Lakhs)")
     st.bar_chart(fdf.groupby("brand")["price_lakhs"].mean().sort_values(ascending=False).round(1))
@@ -136,4 +161,3 @@ if not outliers.empty:
 # CSV Download
 csv = fdf.to_csv(index=False).encode("utf-8")
 st.download_button("⬇️ Download Filtered CSV", data=csv, file_name="car_analytics.csv", mime="text/csv")
-
